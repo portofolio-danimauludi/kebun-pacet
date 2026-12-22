@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+backup/
+backups/
+public/foto/*
+public/foto/.gitkeep
+public/foto/test/
+public/foto/*-test.*
+public/qr/*.png
+!public/qr/.gitkeep

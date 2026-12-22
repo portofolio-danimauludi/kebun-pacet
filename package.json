@@ -1,0 +1,26 @@
+{
+  "name": "sasanahinggil-tumbuhan",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pengenalan tumbuhan SasanaHinggil Pacet Mojokerto",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "start:railway": "npm run db:init && node server/index.js",
+    "dev": "node --watch server/index.js",
+    "db:init": "node scripts/db-init.js",
+    "qr": "node scripts/generate-qr.js",
+    "foto:sinkron": "node scripts/sync-photos.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.2.0",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.18.2",
+    "helmet": "^8.1.0",
+    "multer": "^2.0.2",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6"
+  }
+}

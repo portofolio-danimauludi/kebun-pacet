@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f1e7">
+  <meta name="description" content="Kenali koleksi tumbuhan SasanaHinggil di Pacet, Mojokerto, di lereng Welirang-Arjuno.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SasanaHinggil">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <title>SasanaHinggil | Pengenalan Tumbuhan</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="SasanaHinggil, beranda">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <span><strong>SasanaHinggil</strong><small>Pacet · Mojokerto</small></span>
+    </a>
+    <nav class="main-nav" aria-label="Navigasi utama">
+      <a href="/#koleksi">Koleksi</a><a href="/#zona">Jelajahi zona</a><a href="/admin">Pengelola</a>
+    </nav>
+    <button class="icon-button theme-toggle" type="button" aria-label="Aktifkan mode gelap" title="Ganti tema"><span aria-hidden="true">◐</span></button>
+  </header>
+
+  <main id="app">
+    <section class="hero" id="beranda">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-line"></span> Belajar dari alam Pacet</p>
+        <h1>Kebun yang tumbuh<br><em>di lereng gunung.</em></h1>
+        <p class="hero-lede">Temui ragam tumbuhan SasanaHinggil yang hidup di udara sejuk Welirang-Arjuno. Setiap nama menyimpan cerita tentang pangan, perawatan, dan tempat tumbuhnya.</p>
+        <a class="button button-dark" href="#koleksi">Jelajahi koleksi <span aria-hidden="true">↗</span></a>
+        <p class="hero-location"><span aria-hidden="true">⌖</span> Kecamatan Pacet, Mojokerto, Jawa Timur</p>
+      </div>
+      <div class="hero-art" role="img" aria-label="Ilustrasi kontur pegunungan dan daun di SasanaHinggil, Pacet">
+        <img id="hero-wallpaper" class="hero-wallpaper" alt="Pemandangan SasanaHinggil" hidden>
+        <div class="sun-disc"></div><div class="ridge ridge-back"></div><div class="ridge ridge-front"></div>
+        <span class="art-label">07° 40′ LS<br>112° 32′ BT</span>
+        <span class="art-caption">LERENG WELIRANG–ARJUNO<br>UDARA SEJUK · TANAH SUBUR</span>
+        <svg class="hero-leaf" viewBox="0 0 170 250" aria-hidden="true"><path d="M86 236C73 155 94 79 150 17C161 74 144 129 86 236Z"/><path d="M84 238C72 161 51 98 18 58C9 117 32 184 84 238Z"/><path d="M84 237C86 158 111 80 150 19M83 236C67 154 42 98 18 59"/></svg>
+        <span class="art-number">01 / 04</span>
+      </div>
+      <div class="hero-bottom"><span>SEBUAH RUANG UNTUK MENGENAL KEHIDUPAN</span><span>SCROLL UNTUK MENJELAJAHI ↓</span></div>
+    </section>
+
+    <section class="stats-band" aria-label="Ringkasan koleksi">
+      <p class="stats-intro">Satu kebun,<br><em>banyak kehidupan.</em></p>
+      <div class="stat"><strong id="stat-plants">—</strong><span>jenis tumbuhan</span></div>
+      <div class="stat"><strong id="stat-categories">—</strong><span>kategori</span></div>
+      <div class="stat"><strong id="stat-zones">—</strong><span>zona jelajah</span></div>
+      <p class="stats-note">Koleksi tumbuh bersama alam pegunungan, dirawat dan dikenalkan untuk semua.</p>
+    </section>
+
+    <section class="catalog-section page-section" id="koleksi">
+      <div class="section-heading">
+        <div><p class="eyebrow">CATATAN KEHIDUPAN</p><h2>Kenali koleksi</h2></div>
+        <p class="section-aside">Cari tahu nama, kebutuhan, dan cerita di balik tumbuhan yang kamu temui.</p>
+      </div>
+      <div class="catalog-tools">
+        <label class="search-field"><span aria-hidden="true">⌕</span><span class="sr-only">Cari tumbuhan</span><input id="search-input" type="search" placeholder="Cari nama lokal atau Latin..." autocomplete="off"></label>
+        <label class="select-wrap"><span class="sr-only">Filter kategori</span><select id="filter-category"><option value="">Semua kategori</option></select></label>
+        <label class="select-wrap"><span class="sr-only">Filter zona</span><select id="filter-zone"><option value="">Semua zona</option></select></label>
+        <label class="select-wrap"><span class="sr-only">Filter cahaya</span><select id="filter-light"><option value="">Semua cahaya</option></select></label>
+        <label class="select-wrap"><span class="sr-only">Filter kebutuhan air</span><select id="filter-water"><option value="">Semua kebutuhan air</option></select></label>
+        <button id="clear-filters" class="text-button" type="button">Atur ulang</button>
+      </div>
+      <div class="results-line"><span id="result-count" aria-live="polite">Memuat koleksi...</span><span>URUTAN: NAMA A–Z</span></div>
+      <div class="plant-grid" id="plant-grid" aria-live="polite"></div>
+      <p class="empty-state" id="empty-state" hidden>Tidak ada tumbuhan yang cocok. Coba ubah kata pencarian atau filter.</p>
+    </section>
+
+    <section class="zone-section page-section" id="zona">
+      <div class="section-heading zone-heading">
+        <div><p class="eyebrow">MENYUSURI KEBUN</p><h2>Empat zona, satu cerita.</h2></div>
+        <p class="section-aside">Setiap sudut punya kondisi dan penghuni yang berbeda. Pilih zona untuk melihat isinya.</p>
+      </div>
+      <div class="zone-grid" id="zone-grid"></div>
+    </section>
+    <footer class="site-footer"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">S</span><span><strong>SasanaHinggil</strong><small>Pacet · Mojokerto</small></span></a><p>Dirawat dengan rasa ingin tahu.<br>Foto: SasanaHinggil</p><a href="#beranda">Kembali ke atas ↑</a></footer>
+  </main>
+  <dialog class="lightbox" id="lightbox" aria-label="Tampilan foto"><button class="icon-button lightbox-close" aria-label="Tutup foto">×</button><img alt=""><p></p></dialog>
+</body>
+</html>
