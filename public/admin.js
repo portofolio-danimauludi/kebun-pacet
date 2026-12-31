@@ -12,9 +12,28 @@ function element(tag, text, className = '') {
 }
 
 async function request(url, options = {}) {
-  const response = await fetch(url, options);
-  const payload = response.status === 204 ? {} : await response.json();
-  if (!response.ok) throw new Error(payload.error || 'Permintaan gagal.');
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch {
+    throw new Error('Tidak dapat menghubungi server');
+  }
+  let payload = {};
+  if (response.status !== 204) {
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error(response.ok ? 'Respons server tidak valid.' : 'Server mengalami galat. Silakan coba kembali.');
+    }
+  }
+  if (!response.ok) {
+    const message = typeof payload?.error === 'string'
+      ? payload.error
+      : response.status >= 500
+        ? 'Server mengalami galat. Silakan coba kembali.'
+        : 'Permintaan gagal.';
+    throw new Error(message);
+  }
   return payload;
 }
 
@@ -26,6 +45,12 @@ function setTheme(dark) {
 
 function showMessage(message, error = false) {
   const target = byId('admin-message');
+  target.textContent = message;
+  target.classList.toggle('error', error);
+}
+
+function showLoginMessage(message, error = false) {
+  const target = byId('login-message');
   target.textContent = message;
   target.classList.toggle('error', error);
 }
@@ -136,6 +161,27 @@ async function deletePlant(plant) {
 }
 
 async function init() {
+  byId('login-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submitButton = event.currentTarget.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
+    showLoginMessage('Memeriksa...');
+    try {
+      await request('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: new FormData(event.currentTarget).get('username'),
+          password: new FormData(event.currentTarget).get('password')
+        })
+      });
+      showDashboard();
+    } catch (error) {
+      showLoginMessage(error.message, true);
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
   setTheme(localStorage.getItem('sasanahinggil-theme') === 'gelap');
   document.querySelector('.theme-toggle').addEventListener('click', () => setTheme(!document.body.classList.contains('dark-mode')));
   document.querySelector('.dialog-close').addEventListener('click', () => byId('plant-dialog').close());
@@ -145,12 +191,7 @@ async function init() {
     createFormOptions();
     const session = await request('/api/admin/session');
     if (session.masuk) showDashboard();
-  } catch (error) { showMessage(error.message, true); }
-  byId('login-form').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    try { await request('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: new FormData(event.currentTarget).get('username'), password: new FormData(event.currentTarget).get('password') }) }); showDashboard(); }
-    catch (error) { showMessage(error.message, true); }
-  });
+  } catch (error) { showLoginMessage(error.message, true); }
   byId('logout').addEventListener('click', async () => { await request('/api/admin/logout', { method: 'POST' }); byId('dashboard').hidden = true; byId('login-panel').hidden = false; });
   byId('new-plant').addEventListener('click', () => openForm());
   byId('wallpaper-input').addEventListener('change', uploadWallpaper);
@@ -160,6 +201,7 @@ async function init() {
 function showDashboard() {
   byId('login-panel').hidden = true;
   byId('dashboard').hidden = false;
+  showLoginMessage('');
   showMessage('');
   loadData().catch((error) => showMessage(error.message, true));
   loadWallpaper();
