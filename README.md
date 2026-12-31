@@ -13,7 +13,7 @@ cp .env.example .env
 
 Isi `ADMIN_PASSWORD` dengan kata sandi pengelola dan ganti `SESSION_SECRET` dengan nilai acak yang panjang. Sesuaikan `PORT`, `HOST`, `DB_PATH`, atau `PUBLIC_URL` bila perlu. Nilai `HOST=0.0.0.0` mengizinkan akses dari perangkat lain di jaringan lokal; jangan mengekspos server pengembangan langsung ke internet. Lalu jalankan:
 
-Username admin awal adalah `pengelola` (bisa diganti lewat `ADMIN_USERNAME`). Untuk membuat `SESSION_SECRET`, jalankan `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`, lalu masukkan hasilnya ke `.env`. Gunakan kata sandi admin unik minimal 16 karakter; nilai `GANTI` pada contoh sengaja tidak dapat dipakai untuk masuk.
+Username admin awal adalah `pengelola` (bisa diganti lewat `ADMIN_USERNAME`). Untuk membuat `SESSION_SECRET`, jalankan `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"`, lalu masukkan hasilnya ke `.env`. Gunakan kata sandi admin unik minimal 16 karakter; nilai `GANTI` pada contoh sengaja tidak dapat dipakai untuk masuk. Jika lupa kata sandi lokal, jalankan `npm run admin:reset`; input diminta dua kali tanpa ditampilkan, lalu server perlu dimulai ulang.
 
 ```sh
 npm run db:init
