@@ -60,20 +60,35 @@
 
     <section class="catalog-section page-section" id="koleksi">
       <div class="section-heading">
-        <div><p class="eyebrow">CATATAN KEHIDUPAN</p><h2>Kenali koleksi</h2></div>
-        <p class="section-aside">Cari tahu nama, kebutuhan, dan cerita di balik tumbuhan yang kamu temui.</p>
+        <div><p class="eyebrow">SASANAHINGGIL · PACET</p><h2>Koleksi</h2></div>
       </div>
-      <div class="catalog-tools">
-        <label class="search-field"><span aria-hidden="true">⌕</span><span class="sr-only">Cari tumbuhan</span><input id="search-input" type="search" placeholder="Cari nama lokal atau Latin..." autocomplete="off"></label>
-        <label class="select-wrap"><span class="sr-only">Filter kategori</span><select id="filter-category"><option value="">Semua kategori</option></select></label>
-        <label class="select-wrap"><span class="sr-only">Filter zona</span><select id="filter-zone"><option value="">Semua zona</option></select></label>
-        <label class="select-wrap"><span class="sr-only">Filter cahaya</span><select id="filter-light"><option value="">Semua cahaya</option></select></label>
-        <label class="select-wrap"><span class="sr-only">Filter kebutuhan air</span><select id="filter-water"><option value="">Semua kebutuhan air</option></select></label>
-        <button id="clear-filters" class="text-button" type="button">Atur ulang</button>
+      <form class="catalog-search" id="catalog-search">
+        <label class="sr-only" for="search-input">Cari tumbuhan</label>
+        <input id="search-input" type="search" placeholder="Cari nama lokal atau nama Latin" autocomplete="off">
+        <button class="catalog-search-submit" type="submit">Cari</button>
+      </form>
+      <div class="catalog-filter">
+        <button id="filter-toggle" class="catalog-filter-toggle" type="button" aria-expanded="false" aria-controls="filter-panel">
+          Filter <span id="active-filter-count" class="filter-count" hidden>0</span>
+        </button>
+        <div id="filter-panel" class="filter-panel" hidden>
+          <div class="filter-fields">
+            <label>Kelompok<select id="filter-category"><option value="">Semua kelompok</option></select></label>
+            <label id="filter-use-field" hidden>Kegunaan<select id="filter-use"><option value="">Semua kegunaan</option></select></label>
+            <label>Zona<select id="filter-zone"><option value="">Semua zona</option></select></label>
+            <label>Cahaya<select id="filter-light"><option value="">Semua kebutuhan cahaya</option></select></label>
+            <label>Air<select id="filter-water"><option value="">Semua kebutuhan air</option></select></label>
+          </div>
+          <div class="filter-actions">
+            <button id="clear-filters" class="text-button" type="button">Atur ulang</button>
+            <button id="apply-filters" class="button button-dark" type="button">Terapkan</button>
+          </div>
+        </div>
       </div>
-      <div class="results-line"><span id="result-count" aria-live="polite">Memuat koleksi...</span><span>URUTAN: NAMA A–Z</span></div>
+      <div class="results-line"><span id="result-count" aria-live="polite">Memuat koleksi...</span><span>Nama A–Z</span></div>
       <div class="plant-grid" id="plant-grid" aria-live="polite"></div>
-      <p class="empty-state" id="empty-state" hidden>Tidak ada tumbuhan yang cocok. Coba ubah kata pencarian atau filter.</p>
+      <p class="empty-state" id="empty-state" hidden>Tidak ada tumbuhan yang cocok. Coba kata lain atau atur ulang filter.</p>
+      <button id="load-more" class="button button-outline catalog-load-more" type="button" hidden>Muat lebih banyak</button>
     </section>
 
     <section class="zone-section page-section" id="zona">

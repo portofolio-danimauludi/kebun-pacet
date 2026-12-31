@@ -144,6 +144,20 @@ function validatePlant(body) {
   return missing;
 }
 
+function taxonomyFromBody(body) {
+  const latinWords = String(body.nama_latin || '').trim().split(/\s+/);
+  const optionalValue = (field) => String(body[field] || '').trim() || null;
+  return {
+    kerajaan: optionalValue('kerajaan'),
+    divisi: optionalValue('divisi'),
+    kelas: optionalValue('kelas'),
+    ordo: optionalValue('ordo'),
+    famili: optionalValue('famili'),
+    genus: optionalValue('genus') || latinWords[0] || null,
+    spesies: optionalValue('spesies') || latinWords[1] || null
+  };
+}
+
 app.get('/api/beranda', (req, res) => {
   const kebun = db.prepare('SELECT * FROM kebun ORDER BY id LIMIT 1').get();
   const availableWallpaper = fs.existsSync(wallpaperPath) ? wallpaperPath : publicWallpaperPath;
@@ -178,7 +192,40 @@ app.get('/api/tumbuhan', (req, res) => {
 app.get('/api/tumbuhan/:kode', (req, res) => {
   const row = listPlants.all().find((plant) => plant.kode.toLowerCase() === req.params.kode.toLowerCase());
   if (!row) return res.status(404).json({ error: 'Tumbuhan tidak ditemukan.' });
-  res.json(plantPayload(row));
+  const plants = listPlants.all();
+  const edibleCategories = new Set(['sayuran', 'buah', 'pangan']);
+  const sameUseGroup = (plant) => {
+    const category = plant.kategori.toLocaleLowerCase('id');
+    const benefits = String(plant.manfaat || '').toLocaleLowerCase('id');
+    return edibleCategories.has(category) ? 'pangan' : category === 'tanaman hias' || benefits.includes('hias') ? 'hias' : null;
+  };
+  const related = plants
+    .filter((plant) => plant.id !== row.id && (
+      plant.kategori_id === row.kategori_id ||
+      (sameUseGroup(plant) && sameUseGroup(plant) === sameUseGroup(row)) ||
+      plant.kebutuhan_cahaya === row.kebutuhan_cahaya ||
+      plant.kebutuhan_air === row.kebutuhan_air
+    ))
+    .sort((a, b) => {
+      const score = (plant) =>
+        Number(plant.kategori_id === row.kategori_id) * 100 +
+        Number(sameUseGroup(plant) && sameUseGroup(plant) === sameUseGroup(row)) * 50 +
+        Number(plant.kebutuhan_cahaya === row.kebutuhan_cahaya) * 2 +
+        Number(plant.kebutuhan_air === row.kebutuhan_air);
+      return score(b) - score(a);
+    })
+    .slice(0, 3)
+    .map((plant) => {
+      const photo = selectPhotos.get(plant.id);
+      return {
+        kode: plant.kode,
+        nama_lokal: plant.nama_lokal,
+        nama_latin: plant.nama_latin,
+        kategori: plant.kategori,
+        foto_url: plant.foto_url || (photo ? photoPayload(photo).thumbnail_url : null)
+      };
+    });
+  res.json({ ...plantPayload(row), terkait: related });
 });
 
 app.get('/api/kategori', (req, res) => res.json(db.prepare('SELECT id,nama,slug FROM kategori ORDER BY nama').all()));
@@ -232,10 +279,13 @@ app.post('/api/admin/tumbuhan', adminOnly, (req, res) => {
   if (missing.length) return res.status(400).json({ error: `Lengkapi bidang: ${missing.join(', ')}.` });
   try {
     const insert = db.prepare(`INSERT INTO tumbuhan
-      (kode,nama_lokal,nama_latin,kategori_id,deskripsi,manfaat,kebutuhan_cahaya,kebutuhan_air,umur_panen,tips_perawatan,status_konservasi,foto_url)
-      VALUES (@kode,@nama_lokal,@nama_latin,@kategori_id,@deskripsi,@manfaat,@kebutuhan_cahaya,@kebutuhan_air,@umur_panen,@tips_perawatan,@status_konservasi,@foto_url)`);
+      (kode,nama_lokal,nama_latin,kategori_id,deskripsi,manfaat,kebutuhan_cahaya,kebutuhan_air,umur_panen,tips_perawatan,status_konservasi,foto_url,
+       kerajaan,divisi,kelas,ordo,famili,genus,spesies)
+      VALUES (@kode,@nama_lokal,@nama_latin,@kategori_id,@deskripsi,@manfaat,@kebutuhan_cahaya,@kebutuhan_air,@umur_panen,@tips_perawatan,@status_konservasi,@foto_url,
+       @kerajaan,@divisi,@kelas,@ordo,@famili,@genus,@spesies)`);
     const result = insert.run({
       ...req.body,
+      ...taxonomyFromBody(req.body),
       kode: String(req.body.kode).trim().toUpperCase(),
       kategori_id: Number(req.body.kategori_id),
       umur_panen: req.body.umur_panen || null,
@@ -260,8 +310,18 @@ app.put('/api/admin/tumbuhan/:kode', adminOnly, (req, res) => {
     db.transaction(() => {
       db.prepare(`UPDATE tumbuhan SET kode=@kode,nama_lokal=@nama_lokal,nama_latin=@nama_latin,kategori_id=@kategori_id,
         deskripsi=@deskripsi,manfaat=@manfaat,kebutuhan_cahaya=@kebutuhan_cahaya,kebutuhan_air=@kebutuhan_air,
-        umur_panen=@umur_panen,tips_perawatan=@tips_perawatan,status_konservasi=@status_konservasi,foto_url=@foto_url WHERE id=@id`)
-        .run({ ...req.body, id: plant.id, kode: String(req.body.kode).trim().toUpperCase(), kategori_id: Number(req.body.kategori_id), umur_panen: req.body.umur_panen || null, status_konservasi: req.body.status_konservasi || 'Belum dievaluasi', foto_url: req.body.foto_url || null });
+        umur_panen=@umur_panen,tips_perawatan=@tips_perawatan,status_konservasi=@status_konservasi,foto_url=@foto_url,
+        kerajaan=@kerajaan,divisi=@divisi,kelas=@kelas,ordo=@ordo,famili=@famili,genus=@genus,spesies=@spesies WHERE id=@id`)
+        .run({
+          ...req.body,
+          ...taxonomyFromBody(req.body),
+          id: plant.id,
+          kode: String(req.body.kode).trim().toUpperCase(),
+          kategori_id: Number(req.body.kategori_id),
+          umur_panen: req.body.umur_panen || null,
+          status_konservasi: req.body.status_konservasi || 'Belum dievaluasi',
+          foto_url: req.body.foto_url || null
+        });
       db.prepare('DELETE FROM tumbuhan_zona WHERE tumbuhan_id=?').run(plant.id);
       const assignZone = db.prepare('INSERT OR IGNORE INTO tumbuhan_zona (tumbuhan_id,zona_id) VALUES (?,?)');
       if (Array.isArray(req.body.zona_ids)) [...new Set(req.body.zona_ids.map(Number))].forEach((zoneId) => assignZone.run(plant.id, zoneId));

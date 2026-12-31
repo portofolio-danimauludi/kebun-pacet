@@ -1,6 +1,10 @@
-const fallbackImage = '/botanical-placeholder.svg';
 const app = document.querySelector('#app');
 const state = { plants: [], zones: [], categories: [] };
+const catalogState = {
+  query: '',
+  filters: { category: '', use: '', zone: '', light: '', water: '' },
+  visibleCount: 24
+};
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -23,11 +27,24 @@ function setTheme(dark) {
   if (toggle) toggle.setAttribute('aria-label', dark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap');
 }
 
-function photoFor(plant, large = false) {
+function photoFor(plant) {
   const photo = plant.foto?.[0];
-  if (photo) return large ? photo.besar_url : photo.thumbnail_url;
-  if (plant.foto_url) return plant.foto_url;
-  return fallbackImage;
+  return photo?.thumbnail_url || plant.foto_url || null;
+}
+
+function groupColor(plant) {
+  const colors = {
+    sayuran: '#81917a',
+    buah: '#9a745e',
+    herbal: '#718579',
+    'tanaman-hias': '#927d73',
+    pangan: '#8b8465'
+  };
+  return colors[plant.kategori_slug] || '#777f70';
+}
+
+function benefitLabel(plant) {
+  return String(plant.manfaat || '').trim().replace(/[.]+$/, '');
 }
 
 function buildCard(plant) {
@@ -35,25 +52,40 @@ function buildCard(plant) {
   const link = node('a', 'plant-card-link');
   link.href = `/tumbuhan/${encodeURIComponent(plant.kode)}`;
   const imageWrap = node('div', 'plant-image-wrap');
-  const image = node('img', 'plant-image');
-  image.src = photoFor(plant);
-  image.alt = plant.foto?.length ? `${plant.nama_lokal} (${plant.nama_latin}) — Foto: SasanaHinggil` : `Ilustrasi koleksi SasanaHinggil untuk ${plant.nama_lokal}`;
-  image.loading = 'lazy';
-  image.onerror = () => { image.onerror = null; image.src = fallbackImage; };
-  imageWrap.append(image, node('span', 'plant-code', plant.kode));
+  const photo = photoFor(plant);
+  if (photo) {
+    const image = node('img', 'plant-image');
+    image.src = photo;
+    image.alt = `${plant.nama_lokal} (${plant.nama_latin})`;
+    image.loading = 'lazy';
+    image.onerror = () => image.replaceWith(buildPlantPlaceholder(plant));
+    imageWrap.append(image);
+  } else {
+    imageWrap.append(buildPlantPlaceholder(plant));
+  }
   const body = node('div', 'plant-body');
-  body.append(node('span', 'plant-category', plant.kategori), node('h3', '', plant.nama_lokal));
-  const latin = node('em', '', plant.nama_latin);
-  body.lastChild.append(latin);
-  const meta = node('div', 'plant-meta');
-  meta.append(node('span', '', `☼ ${plant.kebutuhan_cahaya}`), node('span', '', `◌ ${plant.kebutuhan_air}`));
+  body.append(node('h3', '', plant.nama_lokal), node('em', 'plant-latin', plant.nama_latin));
+  const meta = node('p', 'plant-meta');
+  const zones = plant.zona_list?.map((zone) => zone.nama).filter(Boolean) || [];
+  meta.textContent = [zones.join(', '), plant.kategori].filter(Boolean).join(' · ');
   body.append(meta);
+  const use = benefitLabel(plant);
+  if (use) body.append(node('span', 'plant-use-badge', use));
   link.append(imageWrap, body);
   article.append(link);
   return article;
 }
 
+function buildPlantPlaceholder(plant) {
+  const placeholder = node('div', 'plant-placeholder');
+  placeholder.style.setProperty('--plant-group-color', groupColor(plant));
+  placeholder.append(node('em', '', plant.nama_latin));
+  return placeholder;
+}
+
 function fillSelect(select, items, label, valueKey, nameKey) {
+  const placeholder = select.options[0];
+  select.replaceChildren(placeholder);
   for (const item of items) {
     const option = document.createElement('option');
     option.value = item[valueKey];
@@ -66,40 +98,82 @@ function fillSelect(select, items, label, valueKey, nameKey) {
 function setupFilters() {
   fillSelect(document.querySelector('#filter-category'), state.categories, 'Filter kategori', 'slug', 'nama');
   fillSelect(document.querySelector('#filter-zone'), state.zones, 'Filter zona', 'kode', 'nama');
+  const uses = [...new Set(state.plants.map((plant) => String(plant.kegunaan || '').trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'id'));
+  if (uses.length) {
+    document.querySelector('#filter-use-field').hidden = false;
+    fillSelect(document.querySelector('#filter-use'), uses.map((value) => ({ value, name: value })), 'Filter kegunaan', 'value', 'name');
+  } else {
+    document.querySelector('#filter-use-field').hidden = true;
+  }
   const lights = [...new Set(state.plants.map((plant) => plant.kebutuhan_cahaya))].sort();
   const waters = [...new Set(state.plants.map((plant) => plant.kebutuhan_air))].sort();
   fillSelect(document.querySelector('#filter-light'), lights.map((value) => ({ value, name: value })), 'Filter cahaya', 'value', 'name');
   fillSelect(document.querySelector('#filter-water'), waters.map((value) => ({ value, name: value })), 'Filter kebutuhan air', 'value', 'name');
-  const update = () => renderCatalog();
-  ['#search-input', '#filter-category', '#filter-zone', '#filter-light', '#filter-water'].forEach((selector) => {
-    document.querySelector(selector).addEventListener(selector === '#search-input' ? 'input' : 'change', update);
+
+  document.querySelector('#catalog-search').addEventListener('submit', (event) => {
+    event.preventDefault();
+    catalogState.query = document.querySelector('#search-input').value.trim().toLocaleLowerCase('id');
+    catalogState.visibleCount = 24;
+    renderCatalog();
+  });
+  const filterPanel = document.querySelector('#filter-panel');
+  const filterToggle = document.querySelector('#filter-toggle');
+  filterToggle.addEventListener('click', () => {
+    filterPanel.hidden = !filterPanel.hidden;
+    filterToggle.setAttribute('aria-expanded', String(!filterPanel.hidden));
+  });
+  document.querySelector('#apply-filters').addEventListener('click', () => {
+    catalogState.filters = {
+      category: document.querySelector('#filter-category').value,
+      use: document.querySelector('#filter-use').value,
+      zone: document.querySelector('#filter-zone').value,
+      light: document.querySelector('#filter-light').value,
+      water: document.querySelector('#filter-water').value
+    };
+    catalogState.visibleCount = 24;
+    renderCatalog();
+    filterPanel.hidden = true;
+    filterToggle.setAttribute('aria-expanded', 'false');
   });
   document.querySelector('#clear-filters').addEventListener('click', () => {
     document.querySelector('#search-input').value = '';
-    ['#filter-category', '#filter-zone', '#filter-light', '#filter-water'].forEach((selector) => { document.querySelector(selector).value = ''; });
+    ['#filter-category', '#filter-use', '#filter-zone', '#filter-light', '#filter-water'].forEach((selector) => { document.querySelector(selector).value = ''; });
+    catalogState.query = '';
+    catalogState.filters = { category: '', use: '', zone: '', light: '', water: '' };
+    catalogState.visibleCount = 24;
+    renderCatalog();
+  });
+  document.querySelector('#load-more').addEventListener('click', () => {
+    catalogState.visibleCount += 24;
     renderCatalog();
   });
 }
 
 function renderCatalog() {
-  const params = new URLSearchParams();
-  const values = { q: '#search-input', kategori: '#filter-category', zona: '#filter-zone', cahaya: '#filter-light', air: '#filter-water' };
-  for (const [key, selector] of Object.entries(values)) {
-    const value = document.querySelector(selector).value.trim();
-    if (value) params.set(key, value);
-  }
+  const { category, use, zone, light, water } = catalogState.filters;
   const visible = state.plants.filter((plant) => {
-    const query = params.get('q')?.toLocaleLowerCase('id');
-    return (!query || `${plant.nama_lokal} ${plant.nama_latin}`.toLocaleLowerCase('id').includes(query)) &&
-      (!params.has('kategori') || plant.kategori_slug === params.get('kategori')) &&
-      (!params.has('zona') || plant.zona_list.some((zone) => zone.kode === params.get('zona'))) &&
-      (!params.has('cahaya') || plant.kebutuhan_cahaya === params.get('cahaya')) &&
-      (!params.has('air') || plant.kebutuhan_air === params.get('air'));
+    const nameMatches = !catalogState.query ||
+      `${plant.nama_lokal} ${plant.nama_latin}`.toLocaleLowerCase('id').includes(catalogState.query);
+    return nameMatches &&
+      (!category || plant.kategori_slug === category) &&
+      (!use || plant.kegunaan === use) &&
+      (!zone || plant.zona_list.some((item) => item.kode === zone)) &&
+      (!light || plant.kebutuhan_cahaya === light) &&
+      (!water || plant.kebutuhan_air === water);
   });
   const grid = document.querySelector('#plant-grid');
-  grid.replaceChildren(...visible.map(buildCard));
-  document.querySelector('#result-count').textContent = `${visible.length} dari ${state.plants.length} tumbuhan`;
+  grid.replaceChildren(...visible.slice(0, catalogState.visibleCount).map(buildCard));
+  const isFiltered = Boolean(catalogState.query || category || use || zone || light || water);
+  document.querySelector('#result-count').textContent = isFiltered
+    ? `${visible.length} dari ${state.plants.length} tumbuhan`
+    : `${visible.length} tumbuhan`;
   document.querySelector('#empty-state').hidden = visible.length > 0;
+  document.querySelector('#load-more').hidden = visible.length <= catalogState.visibleCount;
+  const activeCount = Object.values(catalogState.filters).filter(Boolean).length;
+  const activeBadge = document.querySelector('#active-filter-count');
+  activeBadge.textContent = activeCount;
+  activeBadge.hidden = activeCount === 0;
 }
 
 function renderZones() {
@@ -112,6 +186,8 @@ function renderZones() {
     button.append(node('span', '', '↗'));
     button.addEventListener('click', () => {
       document.querySelector('#filter-zone').value = zone.kode;
+      catalogState.filters.zone = zone.kode;
+      catalogState.visibleCount = 24;
       renderCatalog();
       location.hash = 'koleksi';
     });
@@ -128,51 +204,212 @@ function renderDetail(plant) {
   const collection = node('a', '', 'Koleksi'); collection.href = '/#koleksi';
   breadcrumb.append(home, document.createTextNode('  /  '), collection, document.createTextNode(`  /  ${plant.nama_lokal}`));
   const layout = node('div', 'detail-layout');
-  const gallery = node('div', 'detail-gallery');
-  const mainImage = node('img', 'detail-main-image');
-  const photos = plant.foto?.length ? plant.foto : [{ thumbnail_url: plant.foto_url || fallbackImage, besar_url: plant.foto_url || fallbackImage, file: '' }];
-  mainImage.src = photos[0].besar_url || fallbackImage;
-  mainImage.alt = plant.foto?.length || plant.foto_url ? `${plant.nama_lokal} (${plant.nama_latin}) — Foto: SasanaHinggil` : `Ilustrasi koleksi SasanaHinggil untuk ${plant.nama_lokal}`;
-  mainImage.loading = 'lazy';
-  mainImage.onerror = () => { mainImage.onerror = null; mainImage.src = fallbackImage; };
-  mainImage.addEventListener('click', () => openLightbox(mainImage.src, mainImage.alt));
-  gallery.append(mainImage);
-  if (plant.foto?.length > 1) {
+  const primary = node('div', 'detail-primary');
+  const overline = node('p', 'detail-overline', 'Detail Tumbuhan');
+  const title = node('h1', 'detail-name', plant.nama_lokal);
+  const latin = node('p', 'detail-latin');
+  latin.append(node('em', '', plant.nama_latin));
+  primary.append(overline, title, latin);
+
+  const photos = plant.foto?.length
+    ? plant.foto
+    : plant.foto_url
+      ? [{ thumbnail_url: plant.foto_url, besar_url: plant.foto_url, url: plant.foto_url }]
+      : [];
+  const gallery = node('figure', 'detail-gallery');
+  const placeholder = () => {
+    const block = node('div', 'detail-photo-placeholder');
+    let hue = 0;
+    for (const character of plant.nama_latin) hue = (hue * 31 + character.charCodeAt(0)) % 360;
+    block.style.setProperty('--plant-placeholder-color', `hsl(${hue} 30% 34%)`);
+    block.append(node('em', '', plant.nama_latin));
+    return block;
+  };
+  let photoDisplay = null;
+  const showPhoto = (photo) => {
+    if (!photo) {
+      const block = placeholder();
+      if (photoDisplay) photoDisplay.replaceWith(block);
+      else gallery.prepend(block);
+      photoDisplay = block;
+      return;
+    }
+    const image = node('img', 'detail-main-image');
+    image.src = photo.besar_url || photo.url;
+    image.alt = `${plant.nama_lokal} (${plant.nama_latin})`;
+    image.loading = 'lazy';
+    image.addEventListener('click', () => openLightbox(image.src, image.alt));
+    image.onerror = () => {
+      if (photoDisplay === image) {
+        const block = placeholder();
+        image.replaceWith(block);
+        photoDisplay = block;
+      }
+    };
+    if (photoDisplay) photoDisplay.replaceWith(image);
+    else gallery.prepend(image);
+    photoDisplay = image;
+  };
+  showPhoto(photos[0]);
+  gallery.append(node('figcaption', 'detail-photo-credit', photos.length
+    ? [photos[0].fotografer, photos[0].keterangan].filter(Boolean).join(' · ')
+    : 'Foto belum tersedia.'));
+  primary.append(gallery);
+
+  if (photos.length > 1) {
     const thumbs = node('div', 'gallery-thumbs');
-    plant.foto.forEach((photo, index) => {
+    photos.forEach((photo, index) => {
       const button = node('button', `gallery-thumb${index === 0 ? ' active' : ''}`);
-      button.type = 'button'; button.setAttribute('aria-label', `Tampilkan foto ${index + 1} dari ${plant.foto.length}`);
-      const image = node('img'); image.src = photo.thumbnail_url; image.alt = `${plant.nama_lokal} — Foto: SasanaHinggil`; image.loading = 'lazy';
+      button.type = 'button'; button.setAttribute('aria-label', `Tampilkan foto ${index + 1} dari ${photos.length}`);
+      const image = node('img'); image.src = photo.thumbnail_url || photo.url; image.alt = `${plant.nama_lokal}, foto ${index + 1}`; image.loading = 'lazy';
       button.append(image);
-      button.addEventListener('click', () => { mainImage.src = photo.besar_url; mainImage.alt = image.alt; thumbs.querySelectorAll('button').forEach((thumb) => thumb.classList.remove('active')); button.classList.add('active'); });
+      button.addEventListener('click', () => {
+        showPhoto(photo);
+        thumbs.querySelectorAll('button').forEach((thumb) => thumb.classList.remove('active'));
+        button.classList.add('active');
+      });
       thumbs.append(button);
     });
-    gallery.append(thumbs);
+    primary.append(thumbs);
   }
-  gallery.append(node('p', 'detail-photo-credit', plant.foto?.length ? `Foto: SasanaHinggil${plant.foto[0].keterangan ? ` · ${plant.foto[0].keterangan}` : ''}` : 'Koleksi tumbuhan SasanaHinggil'));
-  const copy = node('div', 'detail-copy');
-  const kicker = node('div', 'detail-kicker'); kicker.append(node('span', '', plant.kategori), node('span', 'detail-code', plant.kode));
-  copy.append(kicker, node('h1', '', plant.nama_lokal));
-  const latin = node('p', 'detail-latin'); const latinEm = node('em', '', plant.nama_latin); latin.append(latinEm);
-  copy.append(latin, node('p', 'detail-intro', plant.deskripsi));
-  const facts = node('div', 'detail-facts');
-  const factPairs = [['Kebutuhan cahaya', plant.kebutuhan_cahaya], ['Kebutuhan air', plant.kebutuhan_air], ['Umur panen', plant.umur_panen || 'Tidak dipanen'], ['Status konservasi', plant.status_konservasi]];
-  factPairs.forEach(([label, value]) => { const fact = node('div', 'fact'); fact.append(node('span', 'fact-label', label), node('span', 'fact-value', value)); facts.append(fact); });
-  copy.append(facts);
-  [['Manfaat', plant.manfaat], ['Tips perawatan', plant.tips_perawatan]].forEach(([title, text]) => { const block = node('section', 'detail-block'); block.append(node('h2', '', title), node('p', '', text)); copy.append(block); });
-  const zoneBlock = node('section', 'detail-block'); zoneBlock.append(node('h2', '', 'Lokasi di kebun'));
+
+  const description = [plant.deskripsi, plant.manfaat].map((text) => String(text || '').trim()).filter(Boolean);
+  if (description.length) {
+    const descriptionBlock = node('section', 'detail-description');
+    descriptionBlock.append(node('h2', '', 'Deskripsi'));
+    description.forEach((paragraph) => descriptionBlock.append(node('p', '', paragraph)));
+    primary.append(descriptionBlock);
+  }
+
+  const sidebar = node('aside', 'detail-sidebar');
+  sidebar.append(node('h2', 'detail-sidebar-heading', 'Informasi tumbuhan'));
+  const taxonomy = node('section', 'detail-info-section');
+  taxonomy.append(node('h3', '', 'Taksonomi'));
+  const taxonomyList = node('dl', 'detail-taxonomy');
+  const taxonomyRows = [
+    ['Kerajaan', plant.kerajaan],
+    ['Divisi', plant.divisi],
+    ['Kelas', plant.kelas],
+    ['Ordo', plant.ordo],
+    ['Famili', plant.famili],
+    ['Genus', plant.genus, true],
+    ['Spesies', plant.spesies, true]
+  ].filter(([, value]) => String(value || '').trim());
+  taxonomyRows.forEach(([label, value, italic]) => {
+    const row = node('div', 'detail-taxonomy-row');
+    row.append(node('dt', '', label));
+    const detail = node('dd');
+    detail.append(italic ? node('em', '', value) : document.createTextNode(value));
+    row.append(detail);
+    taxonomyList.append(row);
+  });
+  if (taxonomyRows.length) taxonomy.append(taxonomyList);
+  else taxonomy.append(node('p', 'detail-muted', 'Data taksonomi belum tersedia.'));
+  sidebar.append(taxonomy);
+
+  const uses = String(plant.manfaat || '').split(/[;,]/).map((value) => value.trim().replace(/[.]+$/, '')).filter(Boolean);
+  if (uses.length) {
+    const useSection = node('section', 'detail-info-section');
+    useSection.append(node('h3', '', 'Kegunaan'));
+    const badges = node('div', 'detail-badges');
+    uses.forEach((use) => badges.append(node('span', 'detail-badge', use)));
+    useSection.append(badges);
+    sidebar.append(useSection);
+  }
+
+  const zoneSection = node('section', 'detail-info-section');
+  zoneSection.append(node('h3', '', 'Zona lokasi'));
   const zoneLinks = node('div', 'detail-zone-links');
-  (plant.zona_list || []).forEach((zone) => { const link = node('a', 'zone-chip', zone.nama); link.href = `/#zona`; zoneLinks.append(link); });
-  zoneBlock.append(zoneLinks); copy.append(zoneBlock);
-  layout.append(gallery, copy); page.append(breadcrumb, layout); app.append(page);
+  (plant.zona_list || []).forEach((zone) => {
+    const link = node('a', 'zone-chip', zone.nama);
+    link.href = '/#zona';
+    zoneLinks.append(link);
+  });
+  zoneSection.append(zoneLinks.children.length ? zoneLinks : node('p', 'detail-muted', 'Lokasi belum ditentukan.'));
+  sidebar.append(zoneSection);
+
+  const facts = node('dl', 'detail-sidebar-facts');
+  [
+    ['Kebutuhan cahaya', plant.kebutuhan_cahaya],
+    ['Kebutuhan air', plant.kebutuhan_air],
+    ['Umur panen', plant.umur_panen],
+    ['Status konservasi', plant.status_konservasi]
+  ].filter(([, value]) => String(value || '').trim()).forEach(([label, value]) => {
+    const fact = node('div', 'detail-sidebar-fact');
+    fact.append(node('dt', '', label), node('dd', '', value));
+    facts.append(fact);
+  });
+  if (facts.children.length) sidebar.append(facts);
+  if (String(plant.tips_perawatan || '').trim()) {
+    const care = node('section', 'detail-info-section detail-care');
+    care.append(node('h3', '', 'Tips perawatan'), node('p', '', plant.tips_perawatan));
+    sidebar.append(care);
+  }
+
+  layout.append(primary, sidebar);
+  page.append(breadcrumb, layout);
+
+  const related = node('section', 'detail-related');
+  const relatedHeading = node('div', 'detail-related-heading');
+  relatedHeading.append(node('h2', '', 'Tumbuhan terkait'), node('p', '', 'Pilihan dari kelompok, kegunaan, atau kebutuhan tumbuh serupa.'));
+  related.append(relatedHeading);
+  const relatedGrid = node('div', 'detail-related-grid');
+  (plant.terkait || []).forEach((item) => {
+    const link = node('a', 'detail-related-card');
+    link.href = `/tumbuhan/${encodeURIComponent(item.kode)}`;
+    if (item.foto_url) {
+      const image = node('img', 'detail-related-image');
+      image.src = item.foto_url;
+      image.alt = '';
+      image.loading = 'lazy';
+      image.onerror = () => image.replaceWith(makeRelatedPlaceholder(item));
+      link.append(image);
+    } else {
+      link.append(makeRelatedPlaceholder(item));
+    }
+    const text = node('span', 'detail-related-copy');
+    text.append(node('strong', '', item.nama_lokal), node('em', '', item.nama_latin));
+    link.append(text);
+    relatedGrid.append(link);
+  });
+  if (relatedGrid.children.length) related.append(relatedGrid);
+  const back = node('a', 'button button-dark detail-back', 'Kembali ke katalog');
+  back.href = '/#koleksi';
+  related.append(back);
+  page.append(related);
+  app.append(page);
+
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'Thing',
+    name: plant.nama_lokal,
+    scientificName: plant.nama_latin
+  };
+  let jsonLd = document.querySelector('#plant-structured-data');
+  if (!jsonLd) {
+    jsonLd = document.createElement('script');
+    jsonLd.id = 'plant-structured-data';
+    jsonLd.type = 'application/ld+json';
+    document.head.append(jsonLd);
+  }
+  jsonLd.textContent = JSON.stringify(structuredData);
   document.title = `${plant.nama_lokal} | SasanaHinggil`;
+}
+
+function makeRelatedPlaceholder(plant) {
+  const block = node('span', 'detail-related-placeholder');
+  let hue = 0;
+  for (const character of plant.nama_latin) hue = (hue * 31 + character.charCodeAt(0)) % 360;
+  block.style.setProperty('--plant-placeholder-color', `hsl(${hue} 30% 34%)`);
+  block.append(node('em', '', plant.nama_latin));
+  return block;
 }
 
 function openLightbox(src, alt) {
   const dialog = document.querySelector('#lightbox');
   dialog.querySelector('img').src = src;
   dialog.querySelector('img').alt = alt;
-  dialog.querySelector('p').textContent = alt.startsWith('Ilustrasi') ? 'Ilustrasi cadangan · SasanaHinggil' : 'Foto: SasanaHinggil';
+  dialog.querySelector('p').textContent = 'Foto tumbuhan';
   dialog.showModal();
 }
 

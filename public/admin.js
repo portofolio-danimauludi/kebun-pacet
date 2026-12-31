@@ -66,7 +66,7 @@ function openForm(plant = null) {
   form.elements.original_kode.value = plant?.kode || '';
   byId('form-title').textContent = plant ? `Ubah ${plant.nama_lokal}` : 'Tumbuhan baru';
   if (plant) {
-    for (const field of ['kode','nama_lokal','nama_latin','kategori_id','kebutuhan_cahaya','kebutuhan_air','umur_panen','status_konservasi','deskripsi','manfaat','tips_perawatan']) form.elements[field].value = plant[field] ?? '';
+    for (const field of ['kode','nama_lokal','nama_latin','kategori_id','kerajaan','divisi','kelas','ordo','famili','genus','spesies','kebutuhan_cahaya','kebutuhan_air','umur_panen','status_konservasi','deskripsi','manfaat','tips_perawatan']) form.elements[field].value = plant[field] ?? '';
     const selected = (plant.zona_list || []).map((zone) => String(zone.id));
     form.querySelectorAll('input[name="zona_ids"]').forEach((input) => { input.checked = selected.includes(input.value); });
   }

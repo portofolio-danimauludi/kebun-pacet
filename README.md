@@ -34,6 +34,8 @@ Akses jaringan lokal ini untuk uji coba dan tidak mengaktifkan instalasi PWA pad
 
 Letakkan dump sumber `kebun_pacet.sql` di root sebelum inisialisasi. Skrip `npm run db:init` memuat dump itu ke database SQLite baru, lalu menjalankan migrasi di `db/migrations/`: menambahkan `foto_tumbuhan`, tabel sesi web, dan mengganti label kebun lama menjadi SasanaHinggil. Struktur tabel tumbuhan sumber dipertahankan.
 
+Migrasi `migrasi_002_taksonomi.sql` menambahkan tingkat taksonomi pada data tumbuhan. Kolom genus dan spesies diisi dari dua kata pertama nama Latin bila belum ada; kerajaan, divisi, kelas, ordo, dan famili dapat dilengkapi melalui panel pengelola.
+
 Dump tersebut tidak disertakan di workspace awal. Jika belum ada, skrip memakai `db/sample.sql`, yang menyediakan struktur kompatibel dan 22 tumbuhan contoh. Saat mengganti fixture dengan dump sumber, gunakan database/path baru atau hapus database fixture terlebih dahulu, lalu jalankan lagi `npm run db:init`.
 
 Data tumbuhan juga bisa ditambah, diubah, atau dihapus lewat `/admin`. Foto yang tersimpan dapat diganti satu per satu dari galeri perangkat (Android/iOS) memakai tombol **Ganti foto**. Gambar sampul beranda dapat diganti dari panel admin dan gambar akan dioptimalkan otomatis. Endpoint katalog tersedia di `/api/tumbuhan`, `/api/tumbuhan/:kode`, `/api/kategori`, `/api/zona`, dan `/api/beranda`.
