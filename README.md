@@ -58,10 +58,10 @@ Railway menyediakan domain `*.railway.app` dengan HTTPS otomatis. Aplikasi ini m
    - `ADMIN_PASSWORD` dengan kata sandi unik minimal 16 karakter
    - `SESSION_SECRET` dengan nilai acak minimal 32 karakter
    - `TRUST_PROXY=1`
-4. Atur start command menjadi `npm run start:railway`. Perintah ini membuat database awal dari `db/sample.sql` bila volume masih kosong, lalu menjalankan server.
+4. Atur start command menjadi `npm run start:railway`. Perintah ini membuat database awal dari `db/sample.sql` hanya bila file database belum ada, lalu menjalankan server.
 5. Pada **Settings → Networking**, buat domain Railway. Buka URL HTTPS yang disediakan untuk memeriksa situs, lalu gunakan menu Chrome Android atau Safari iPhone untuk memasangnya ke layar utama.
 
-Railway membaca `PORT` sendiri; jangan menggantinya. Volume hanya boleh digunakan oleh satu replika aplikasi karena SQLite tidak mendukung beberapa replika yang menulis file database yang sama. Buat backup database dan foto secara berkala. Deployment baru tidak mengunggah file `.env` atau database lokal yang diabaikan Git; jika ingin memakai data berbeda dari fixture contoh, siapkan migrasi/seed data sebelum publikasi. Biaya dan kuota volume bergantung pada paket Railway yang dipakai.
+`DB_PATH` menjadi prioritas untuk lokasi database; jika tidak diisi, aplikasi memakai `DATA_DIR/kebun_pacet.sqlite`, lalu `./db/kebun_pacet.sqlite` sebagai bawaan. Path relatif dihitung dari root project, bukan folder kerja. Log startup menampilkan path absolut beserta sumber konfigurasi. Railway membaca `PORT` sendiri; jangan menggantinya. Volume hanya boleh digunakan oleh satu replika aplikasi karena SQLite tidak mendukung beberapa replika yang menulis file database yang sama. Buat backup database dan foto secara berkala. Deployment baru tidak mengunggah file `.env` atau database lokal yang diabaikan Git; jika ingin memakai data berbeda dari fixture contoh, siapkan migrasi/seed data sebelum publikasi. Biaya dan kuota volume bergantung pada paket Railway yang dipakai.
 
 ## Keamanan sebelum dipublikasikan
 

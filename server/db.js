@@ -1,14 +1,23 @@
 require('dotenv').config();
-const path = require('node:path');
 const fs = require('node:fs');
-const Database = require('better-sqlite3');
+const {
+  ensureDatabaseDirectory,
+  openDatabase,
+  resolveDatabaseConfig
+} = require('./database-path');
 
-const root = path.resolve(__dirname, '..');
-const databasePath = path.resolve(root, process.env.DB_PATH || './db/kebun_pacet.sqlite');
-fs.mkdirSync(path.dirname(databasePath), { recursive: true });
-const db = new Database(databasePath);
-db.pragma('foreign_keys = ON');
-db.pragma('journal_mode = WAL');
-try { fs.chmodSync(databasePath, 0o600); } catch {}
+const { path: databasePath, source } = resolveDatabaseConfig();
+ensureDatabaseDirectory(databasePath);
+const db = openDatabase(databasePath);
+try {
+  db.pragma('foreign_keys = ON');
+  db.pragma('journal_mode = WAL');
+  fs.chmodSync(databasePath, 0o600);
+} catch (error) {
+  db.close();
+  throw new Error(`Database tidak dapat disiapkan di ${databasePath}: ${error.message}`, { cause: error });
+}
+
+console.log(`Database siap: ${databasePath} (sumber: ${source})`);
 
 module.exports = db;
