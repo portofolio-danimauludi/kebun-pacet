@@ -33,7 +33,11 @@ if (production && (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.len
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(48).toString('hex');
 
 const trustProxy = process.env.TRUST_PROXY;
-app.set('trust proxy', trustProxy === '1' ? 1 : trustProxy === 'true');
+if (production) {
+  app.set('trust proxy', 1);
+} else {
+  app.set('trust proxy', trustProxy === '1' ? 1 : trustProxy === 'true');
+}
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -58,7 +62,7 @@ app.use(session({
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: 'strict', secure: production, maxAge: 4 * 60 * 60 * 1000 }
+  cookie: { httpOnly: true, sameSite: 'lax', secure: production, maxAge: 4 * 60 * 60 * 1000 }
 }));
 
 const loginLimiter = rateLimit({
@@ -134,7 +138,10 @@ function plantPayload(plant) {
 }
 
 function adminOnly(req, res, next) {
-  if (!req.session.admin) return res.status(401).json({ error: 'Silakan masuk sebagai pengelola.' });
+  if (!req.session.admin) {
+    console.warn('[admin-auth] sesi tidak ditemukan');
+    return res.status(401).json({ error: 'Silakan masuk sebagai pengelola.' });
+  }
   next();
 }
 
@@ -237,6 +244,7 @@ app.get('/api/zona', (req, res) => {
 
 app.post('/api/admin/login', loginLimiter, (req, res, next) => {
   if (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.length < 16 || process.env.ADMIN_PASSWORD.startsWith('GANTI')) {
+    console.warn('[admin-login] ADMIN_PASSWORD tidak dikonfigurasi atau tidak memenuhi kebijakan');
     return res.status(503).json({ error: 'Atur ADMIN_PASSWORD unik minimal 16 karakter di .env sebelum masuk.' });
   }
   const expectedUsername = process.env.ADMIN_USERNAME || 'pengelola';
@@ -247,13 +255,20 @@ app.post('/api/admin/login', loginLimiter, (req, res, next) => {
   const usernameMatches = suppliedUsername.length === expectedUsernameBuffer.length && crypto.timingSafeEqual(suppliedUsername, expectedUsernameBuffer);
   const passwordMatches = suppliedPassword.length === expectedPassword.length && crypto.timingSafeEqual(suppliedPassword, expectedPassword);
   if (!usernameMatches || !passwordMatches) {
+    console.warn(`[admin-login] ${usernameMatches ? 'password salah' : 'username salah'}`);
     return res.status(401).json({ error: 'Username atau kata sandi tidak sesuai.' });
   }
   req.session.regenerate((error) => {
-    if (error) return next(error);
+    if (error) {
+      console.error('[admin-login] gagal membuat sesi');
+      return next(error);
+    }
     req.session.admin = true;
     req.session.save((saveError) => {
-      if (saveError) return next(saveError);
+      if (saveError) {
+        console.error('[admin-login] gagal menyimpan sesi');
+        return next(saveError);
+      }
       res.json({ berhasil: true });
     });
   });
