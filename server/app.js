@@ -31,6 +31,10 @@ if (production && (!process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD.len
   throw new Error('Produksi memerlukan ADMIN_PASSWORD kuat minimal 16 karakter.');
 }
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(48).toString('hex');
+const baseOrigin = process.env.BASE_URL?.trim() ? normalizeOrigin(process.env.BASE_URL.trim()) : null;
+if (process.env.BASE_URL?.trim() && !baseOrigin) {
+  throw new Error('BASE_URL harus berupa URL absolut dengan protokol HTTP atau HTTPS.');
+}
 
 const trustProxy = process.env.TRUST_PROXY;
 if (production) {
@@ -77,9 +81,33 @@ const loginLimiter = rateLimit({
 app.use('/api/admin', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  const origin = req.get('origin');
-  const expectedOrigin = `${req.protocol}://${req.get('host')}`;
-  if (origin && origin !== expectedOrigin) return res.status(403).json({ error: 'Permintaan lintas situs ditolak.' });
+  const receivedOrigin = req.get('origin');
+  const referer = req.get('referer');
+  const suppliedOrigin = receivedOrigin ?? referer;
+  const normalizedOrigin = suppliedOrigin ? normalizeOrigin(suppliedOrigin) : null;
+  const trustProxy = req.app.get('trust proxy fn');
+  const trustedProxy = trustProxy(req.socket.remoteAddress, 0);
+  const forwardedHost = trustedProxy ? req.get('x-forwarded-host') : null;
+  const requestHost = forwardedHost?.split(',')[0].trim() || req.get('host');
+  const requestOrigin = requestHost ? normalizeOrigin(`${req.protocol}://${requestHost}`) : null;
+  const allowedOrigins = [baseOrigin, requestOrigin].filter(Boolean);
+  const expectedHosts = [
+    requestHost,
+    ...(baseOrigin ? [new URL(baseOrigin).host] : [])
+  ].filter(Boolean);
+  const reason = !suppliedOrigin
+    ? 'origin_and_referer_missing'
+    : !normalizedOrigin
+      ? 'invalid_origin'
+      : !allowedOrigins.includes(normalizedOrigin)
+        ? 'origin_not_allowed'
+        : null;
+  if (reason) {
+    console.warn(
+      `[csrf] rejected origin=${JSON.stringify(receivedOrigin ?? '(missing)')} expectedHost=${JSON.stringify(expectedHosts)} reason=${reason}`
+    );
+    return res.status(403).json({ error: 'Permintaan lintas situs ditolak.' });
+  }
   next();
 });
 
@@ -411,3 +439,12 @@ app.use((error, req, res, next) => {
 });
 
 module.exports = app;
+
+function normalizeOrigin(value) {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
