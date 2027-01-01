@@ -10,6 +10,7 @@
     "dev": "node --watch server/index.js",
     "admin:reset": "node scripts/admin-reset.js",
     "db:init": "node scripts/db-init.js",
+    "test": "node test/csrf-origin.test.js",
     "qr": "node scripts/generate-qr.js",
     "foto:sinkron": "node scripts/sync-photos.js"
   },
